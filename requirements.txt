@@ -1,0 +1,25 @@
+# API
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+
+# Database
+sqlalchemy==2.0.36
+psycopg2-binary==2.9.10
+alembic==1.14.1
+pgvector==0.3.6
+
+# ETL & Data
+httpx==0.28.1
+pandas==2.2.3
+tenacity==9.0.0
+
+# Cache
+redis==5.2.1
+
+# Config
+python-dotenv==1.0.1
+pydantic-settings==2.7.1
+
+# Dev
+pytest==8.3.4
+ruff==0.8.6
