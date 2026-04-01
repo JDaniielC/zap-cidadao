@@ -150,7 +150,7 @@ CREATE TABLE senado_votos (
     id                      SERIAL PRIMARY KEY,
     codigo_sessao_votacao   INTEGER NOT NULL REFERENCES senado_sessoes_votacao(codigo_sessao_votacao),
     codigo_parlamentar      INTEGER NOT NULL REFERENCES senado_senadores(codigo_parlamentar),
-    voto                    VARCHAR(20) NOT NULL,    -- Sim, Nao, Abstencao, AP, P-NRV
+    voto                    VARCHAR(100) NOT NULL,   -- Sim, Nao, Abstencao, AP, P-NRV, Presidente (art. 51 RISF), etc.
     descricao_voto          VARCHAR(200),
     created_at              TIMESTAMPTZ DEFAULT NOW(),
     UNIQUE(codigo_sessao_votacao, codigo_parlamentar)
@@ -198,23 +198,6 @@ CREATE TABLE tse_candidatos (
 CREATE INDEX idx_tse_cand_ano ON tse_candidatos(ano_eleicao);
 CREATE INDEX idx_tse_cand_cargo ON tse_candidatos(codigo_cargo);
 CREATE INDEX idx_tse_cand_uf ON tse_candidatos(sigla_uf);
-
-CREATE TABLE tse_resultados (
-    id                  SERIAL PRIMARY KEY,
-    ano_eleicao         INTEGER NOT NULL,
-    turno               SMALLINT,
-    sigla_uf            CHAR(2),
-    codigo_municipio    INTEGER,
-    nome_municipio      VARCHAR(200),
-    codigo_cargo        INTEGER NOT NULL,
-    numero_candidato    VARCHAR(10),
-    total_votos         INTEGER,
-    created_at          TIMESTAMPTZ DEFAULT NOW()
-);
-
-CREATE INDEX idx_tse_res_mun ON tse_resultados(codigo_municipio);
-CREATE INDEX idx_tse_res_ano ON tse_resultados(ano_eleicao);
-
 
 -- ============================================================
 -- 4. CGU - PORTAL DA TRANSPARENCIA

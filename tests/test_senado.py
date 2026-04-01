@@ -193,9 +193,12 @@ class TestSyncVotacoes:
         assert votes == 0
 
     def test_default_dates(self, patch_session_local):
+        """Without explicit dates, defaults to 2025-01-01 as start."""
         with patch("src.etl.senado._fetch_json", return_value=[]) as mock_fetch:
             sync_votacoes()
-        assert mock_fetch.call_args[0][1]["dataInicio"] == "2025-01-01"
+        # First call uses the first monthly chunk starting from 2025-01-01
+        first_call_params = mock_fetch.call_args_list[0][0][1]
+        assert first_call_params["dataInicio"] == "2025-01-01"
 
     def test_dict_response_format(self, patch_session_local, sample_senado_votacao):
         with patch("src.etl.senado._fetch_json", return_value={"ListaVotacoes": sample_senado_votacao}):

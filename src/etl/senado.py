@@ -101,7 +101,8 @@ def sync_senadores() -> int:
 def sync_votacoes(data_inicio: date | None = None, data_fim: date | None = None) -> tuple[int, int]:
     """Sync voting sessions and individual senator votes via the new /votacao endpoint.
 
-    A single call returns all sessions with all 81 individual votes.
+    The Senate API also rejects date ranges that are too long (400 Bad Request),
+    so we split into monthly chunks — same approach as the Camara ETL.
     """
     if not data_inicio:
         data_inicio = date(2025, 1, 1)
@@ -110,17 +111,26 @@ def sync_votacoes(data_inicio: date | None = None, data_fim: date | None = None)
 
     logger.info(f"Syncing Senate votes: {data_inicio} to {data_fim}")
 
-    params = {
-        "dataInicio": data_inicio.isoformat(),
-        "dataFim": data_fim.isoformat(),
-    }
+    all_sessions = []
+    for chunk_start, chunk_end in _generate_monthly_chunks(data_inicio, data_fim):
+        logger.info(f"  Chunk: {chunk_start} to {chunk_end}")
+        try:
+            data = _fetch_json("/votacao", {
+                "dataInicio": chunk_start.isoformat(),
+                "dataFim": chunk_end.isoformat(),
+            })
+        except Exception as e:
+            logger.warning(f"  Error on chunk {chunk_start}-{chunk_end}: {e}")
+            continue
 
-    data = _fetch_json("/votacao", params)
+        # Response can be a direct list or a dict with a key
+        sessions = data if isinstance(data, list) else data.get("ListaVotacoes", data.get("dados", []))
+        if isinstance(sessions, dict):
+            sessions = sessions.get("Votacoes", sessions.get("votacoes", []))
+        if sessions:
+            all_sessions.extend(sessions)
 
-    # Response can be a direct list or a dict with a key
-    sessions = data if isinstance(data, list) else data.get("ListaVotacoes", data.get("dados", []))
-    if isinstance(sessions, dict):
-        sessions = sessions.get("Votacoes", sessions.get("votacoes", []))
+    sessions = all_sessions
 
     db = SessionLocal()
     total_sessions = 0
@@ -132,81 +142,85 @@ def sync_votacoes(data_inicio: date | None = None, data_fim: date | None = None)
             if not session_vote_code:
                 continue
 
-            db.execute(text("""
-                INSERT INTO senado_sessoes_votacao (
-                    codigo_sessao_votacao, codigo_sessao, codigo_sessao_legislativa,
-                    sigla_tipo_sessao, numero_sessao, data_sessao, sequencial_sessao,
-                    votacao_secreta, descricao_votacao, resultado_votacao,
-                    codigo_materia, sigla_materia, numero_materia, ano_materia,
-                    identificacao_materia, ementa, id_processo,
-                    total_votos_sim, total_votos_nao, total_votos_abstencao, updated_at
-                ) VALUES (
-                    :csv, :cs, :csl, :sts, :ns, :ds, :seq,
-                    :sec, :desc, :res,
-                    :cm, :sm, :nm, :am, :im, :em, :ip,
-                    :tsim, :tnao, :tabs, NOW()
-                )
-                ON CONFLICT (codigo_sessao_votacao) DO UPDATE SET
-                    resultado_votacao = EXCLUDED.resultado_votacao,
-                    total_votos_sim = EXCLUDED.total_votos_sim,
-                    total_votos_nao = EXCLUDED.total_votos_nao,
-                    total_votos_abstencao = EXCLUDED.total_votos_abstencao,
-                    updated_at = NOW()
-            """), {
-                "csv": session_vote_code,
-                "cs": _safe_int(session.get("codigoSessao")),
-                "csl": _safe_int(session.get("codigoSessaoLegislativa")),
-                "sts": session.get("siglaTipoSessao"),
-                "ns": _safe_int(session.get("numeroSessao")),
-                "ds": session.get("dataSessao"),
-                "seq": _safe_int(session.get("sequencialSessao")),
-                "sec": session.get("votacaoSecreta", False),
-                "desc": session.get("descricaoVotacao"),
-                "res": session.get("resultadoVotacao"),
-                "cm": _safe_int(session.get("codigoMateria")),
-                "sm": session.get("sigla"),
-                "nm": session.get("numero"),
-                "am": _safe_int(session.get("ano")),
-                "im": session.get("identificacao"),
-                "em": session.get("ementa"),
-                "ip": _safe_int(session.get("idProcesso")),
-                "tsim": _safe_int(session.get("totalVotosSim")),
-                "tnao": _safe_int(session.get("totalVotosNao")),
-                "tabs": _safe_int(session.get("totalVotosAbstencao")),
-            })
-            total_sessions += 1
-
-            # Individual votes
-            votes = session.get("votos", [])
-            for vote in votes:
-                senator_code = _safe_int(vote.get("codigoParlamentar"))
-                if not senator_code:
-                    continue
-
-                # Ensure senator exists in the table
+            try:
                 db.execute(text("""
-                    INSERT INTO senado_senadores (codigo_parlamentar, nome, sexo, sigla_partido, sigla_uf)
-                    VALUES (:cod, :nome, :sexo, :partido, :uf)
-                    ON CONFLICT (codigo_parlamentar) DO NOTHING
-                """), {
-                    "cod": senator_code,
-                    "nome": vote.get("nomeParlamentar"),
-                    "sexo": (vote.get("sexoParlamentar") or "")[:1],
-                    "partido": vote.get("siglaPartidoParlamentar"),
-                    "uf": vote.get("siglaUFParlamentar"),
-                })
-
-                db.execute(text("""
-                    INSERT INTO senado_votos (codigo_sessao_votacao, codigo_parlamentar, voto, descricao_voto)
-                    VALUES (:csv, :cp, :voto, :desc)
-                    ON CONFLICT (codigo_sessao_votacao, codigo_parlamentar) DO NOTHING
+                    INSERT INTO senado_sessoes_votacao (
+                        codigo_sessao_votacao, codigo_sessao, codigo_sessao_legislativa,
+                        sigla_tipo_sessao, numero_sessao, data_sessao, sequencial_sessao,
+                        votacao_secreta, descricao_votacao, resultado_votacao,
+                        codigo_materia, sigla_materia, numero_materia, ano_materia,
+                        identificacao_materia, ementa, id_processo,
+                        total_votos_sim, total_votos_nao, total_votos_abstencao, updated_at
+                    ) VALUES (
+                        :csv, :cs, :csl, :sts, :ns, :ds, :seq,
+                        :sec, :desc, :res,
+                        :cm, :sm, :nm, :am, :im, :em, :ip,
+                        :tsim, :tnao, :tabs, NOW()
+                    )
+                    ON CONFLICT (codigo_sessao_votacao) DO UPDATE SET
+                        resultado_votacao = EXCLUDED.resultado_votacao,
+                        total_votos_sim = EXCLUDED.total_votos_sim,
+                        total_votos_nao = EXCLUDED.total_votos_nao,
+                        total_votos_abstencao = EXCLUDED.total_votos_abstencao,
+                        updated_at = NOW()
                 """), {
                     "csv": session_vote_code,
-                    "cp": senator_code,
-                    "voto": vote.get("siglaVotoParlamentar"),
-                    "desc": vote.get("descricaoVotoParlamentar"),
+                    "cs": _safe_int(session.get("codigoSessao")),
+                    "csl": _safe_int(session.get("codigoSessaoLegislativa")),
+                    "sts": session.get("siglaTipoSessao"),
+                    "ns": _safe_int(session.get("numeroSessao")),
+                    "ds": session.get("dataSessao"),
+                    "seq": _safe_int(session.get("sequencialSessao")),
+                    "sec": session.get("votacaoSecreta") in (True, "S", "s", "Sim", "sim"),
+                    "desc": session.get("descricaoVotacao"),
+                    "res": session.get("resultadoVotacao"),
+                    "cm": _safe_int(session.get("codigoMateria")),
+                    "sm": session.get("sigla"),
+                    "nm": session.get("numero"),
+                    "am": _safe_int(session.get("ano")),
+                    "im": session.get("identificacao"),
+                    "em": session.get("ementa"),
+                    "ip": _safe_int(session.get("idProcesso")),
+                    "tsim": _safe_int(session.get("totalVotosSim")),
+                    "tnao": _safe_int(session.get("totalVotosNao")),
+                    "tabs": _safe_int(session.get("totalVotosAbstencao")),
                 })
-                total_votes += 1
+                total_sessions += 1
+
+                # Individual votes
+                for vote in session.get("votos", []):
+                    senator_code = _safe_int(vote.get("codigoParlamentar"))
+                    if not senator_code:
+                        continue
+
+                    # Ensure senator exists in the table
+                    db.execute(text("""
+                        INSERT INTO senado_senadores (codigo_parlamentar, nome, sexo, sigla_partido, sigla_uf)
+                        VALUES (:cod, :nome, :sexo, :partido, :uf)
+                        ON CONFLICT (codigo_parlamentar) DO NOTHING
+                    """), {
+                        "cod": senator_code,
+                        "nome": vote.get("nomeParlamentar"),
+                        "sexo": (vote.get("sexoParlamentar") or "")[:1],
+                        "partido": vote.get("siglaPartidoParlamentar"),
+                        "uf": vote.get("siglaUFParlamentar"),
+                    })
+
+                    db.execute(text("""
+                        INSERT INTO senado_votos (codigo_sessao_votacao, codigo_parlamentar, voto, descricao_voto)
+                        VALUES (:csv, :cp, :voto, :desc)
+                        ON CONFLICT (codigo_sessao_votacao, codigo_parlamentar) DO NOTHING
+                    """), {
+                        "csv": session_vote_code,
+                        "cp": senator_code,
+                        "voto": vote.get("siglaVotoParlamentar"),
+                        "desc": vote.get("descricaoVotoParlamentar"),
+                    })
+                    total_votes += 1
+
+            except Exception as e:
+                db.rollback()
+                logger.warning(f"  Error saving session {session_vote_code}: {e}")
 
         db.commit()
         _log_sync(db, "senado", "/votacao", total_sessions, total_votes)
@@ -219,6 +233,24 @@ def sync_votacoes(data_inicio: date | None = None, data_fim: date | None = None)
 # ------------------------------------------------------------------
 # Helpers
 # ------------------------------------------------------------------
+
+def _generate_monthly_chunks(start: date, end: date) -> list[tuple[date, date]]:
+    """Generate (start, end) pairs for monthly chunks between two dates."""
+    from calendar import monthrange
+    chunks = []
+    current = start
+    while current <= end:
+        last_day = monthrange(current.year, current.month)[1]
+        chunk_end = date(current.year, current.month, last_day)
+        if chunk_end > end:
+            chunk_end = end
+        chunks.append((current, chunk_end))
+        if current.month == 12:
+            current = date(current.year + 1, 1, 1)
+        else:
+            current = date(current.year, current.month + 1, 1)
+    return chunks
+
 
 def _safe_int(val) -> int | None:
     """Safely convert a value to int, returning None on failure."""

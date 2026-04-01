@@ -128,11 +128,15 @@ def sync_contratos(year: int | None = None) -> int:
 
     The /contratos endpoint requires codigoOrgao (SIAFI).
     We iterate through the most relevant top-level agencies.
+    Uses a wide date range (2010 to today) to capture all available data.
     """
     if not year:
         year = date.today().year
 
-    logger.info(f"Syncing CGU contracts: {year}")
+    start_year = year if year != date.today().year else 2010
+    end_year = year if year != date.today().year else date.today().year
+
+    logger.info(f"Syncing CGU contracts: {start_year} to {end_year}")
     db = SessionLocal()
     total = 0
 
@@ -142,8 +146,8 @@ def sync_contratos(year: int | None = None) -> int:
             try:
                 data = _fetch_all_pages("/contratos", {
                     "codigoOrgao": code,
-                    "dataInicial": f"01/01/{year}",
-                    "dataFinal": f"31/12/{year}",
+                    "dataInicial": f"01/01/{start_year}",
+                    "dataFinal": f"31/12/{end_year}",
                 })
             except Exception as e:
                 logger.warning(f"  Error fetching contracts for agency {code}: {e}")
@@ -201,48 +205,53 @@ def sync_despesas(year: int | None = None) -> int:
 
     DespesaAnualPorOrgaoDTO has flat fields (not nested).
     WARNING: monetary values (empenhado, liquidado, pago) come as STRING!
+    Iterates through multiple years (2015 to current) to build a full picture.
     """
     if not year:
         year = date.today().year
 
-    logger.info(f"Syncing CGU expenditures: {year}")
+    start_year = year if year != date.today().year else 2015
+    end_year = year if year != date.today().year else date.today().year
+
+    logger.info(f"Syncing CGU expenditures: {start_year} to {end_year}")
     db = SessionLocal()
     total = 0
 
     try:
-        for code, agency_name in ORGAOS_SUPERIORES.items():
-            logger.info(f"  Agency {code} - {agency_name}")
-            try:
-                data = _fetch_all_pages("/despesas/por-orgao", {
-                    "ano": year,
-                    "orgaoSuperior": code,
-                })
-            except Exception as e:
-                logger.warning(f"  Error fetching expenditures for agency {code}: {e}")
-                continue
+        for yr in range(start_year, end_year + 1):
+            logger.info(f"  Year {yr}")
+            for code, agency_name in ORGAOS_SUPERIORES.items():
+                try:
+                    data = _fetch_all_pages("/despesas/por-orgao", {
+                        "ano": yr,
+                        "orgaoSuperior": code,
+                    })
+                except Exception as e:
+                    logger.warning(f"  Error fetching expenditures for {code}/{yr}: {e}")
+                    continue
 
-            for expense in data:
-                db.execute(text("""
-                    INSERT INTO cgu_despesas (ano, mes, orgao, funcao, subfuncao,
-                        programa, acao, valor_empenhado, valor_liquidado, valor_pago)
-                    VALUES (:ano, :mes, :orgao, :funcao, :subfuncao,
-                        :programa, :acao, :empenhado, :liquidado, :pago)
-                """), {
-                    "ano": year,
-                    "mes": None,  # endpoint aggregates by year, not month
-                    "orgao": expense.get("orgao") or agency_name,
-                    "funcao": None,  # not available in this endpoint
-                    "subfuncao": None,
-                    "programa": None,
-                    "acao": None,
-                    "empenhado": _safe_decimal(expense.get("empenhado")),
-                    "liquidado": _safe_decimal(expense.get("liquidado")),
-                    "pago": _safe_decimal(expense.get("pago")),
-                })
-                total += 1
+                for expense in data:
+                    db.execute(text("""
+                        INSERT INTO cgu_despesas (ano, mes, orgao, funcao, subfuncao,
+                            programa, acao, valor_empenhado, valor_liquidado, valor_pago)
+                        VALUES (:ano, :mes, :orgao, :funcao, :subfuncao,
+                            :programa, :acao, :empenhado, :liquidado, :pago)
+                    """), {
+                        "ano": yr,
+                        "mes": None,
+                        "orgao": expense.get("orgao") or agency_name,
+                        "funcao": None,
+                        "subfuncao": None,
+                        "programa": None,
+                        "acao": None,
+                        "empenhado": _safe_decimal(expense.get("empenhado")),
+                        "liquidado": _safe_decimal(expense.get("liquidado")),
+                        "pago": _safe_decimal(expense.get("pago")),
+                    })
+                    total += 1
 
-            db.commit()
-            time.sleep(_REQUEST_INTERVAL)
+                db.commit()
+                time.sleep(_REQUEST_INTERVAL)
 
         _log_sync(db, "cgu", "/despesas/por-orgao", total, 0)
         logger.info(f"Expenditures sync complete: {total} records")
@@ -260,49 +269,56 @@ def sync_emendas(year: int | None = None) -> int:
 
     The /emendas endpoint only requires pagina.
     Monetary values come as Brazilian-formatted strings!
+    Iterates through multiple years (2015 to current) to build a full picture.
     """
     if not year:
         year = date.today().year
 
-    logger.info(f"Syncing CGU amendments: {year}")
+    start_year = year if year != date.today().year else 2015
+    end_year = year if year != date.today().year else date.today().year
+
+    logger.info(f"Syncing CGU amendments: {start_year} to {end_year}")
     db = SessionLocal()
     total = 0
 
     try:
-        data = _fetch_all_pages("/emendas", {"ano": year})
+        for yr in range(start_year, end_year + 1):
+            logger.info(f"  Year {yr}")
+            data = _fetch_all_pages("/emendas", {"ano": yr})
 
-        for amendment in data:
-            code = amendment.get("codigoEmenda")
-            if not code:
-                continue
+            for amendment in data:
+                code = amendment.get("codigoEmenda")
+                if not code:
+                    continue
 
-            db.execute(text("""
-                INSERT INTO cgu_emendas (codigo_emenda, ano, tipo_emenda, autor,
-                    nome_autor, numero_emenda, localidade_gasto, funcao, subfuncao,
-                    valor_empenhado, valor_liquidado, valor_pago)
-                VALUES (:codigo, :ano, :tipo, :autor, :nome_autor, :numero,
-                    :localidade, :funcao, :subfuncao, :empenhado, :liquidado, :pago)
-                ON CONFLICT (codigo_emenda) DO UPDATE SET
-                    valor_empenhado = EXCLUDED.valor_empenhado,
-                    valor_liquidado = EXCLUDED.valor_liquidado,
-                    valor_pago = EXCLUDED.valor_pago
-            """), {
-                "codigo": code,
-                "ano": amendment.get("ano") or year,
-                "tipo": amendment.get("tipoEmenda"),
-                "autor": amendment.get("autor"),
-                "nome_autor": amendment.get("nomeAutor"),
-                "numero": amendment.get("numeroEmenda"),
-                "localidade": amendment.get("localidadeDoGasto"),
-                "funcao": amendment.get("funcao"),
-                "subfuncao": amendment.get("subfuncao"),
-                "empenhado": _safe_decimal(amendment.get("valorEmpenhado")),
-                "liquidado": _safe_decimal(amendment.get("valorLiquidado")),
-                "pago": _safe_decimal(amendment.get("valorPago")),
-            })
-            total += 1
+                db.execute(text("""
+                    INSERT INTO cgu_emendas (codigo_emenda, ano, tipo_emenda, autor,
+                        nome_autor, numero_emenda, localidade_gasto, funcao, subfuncao,
+                        valor_empenhado, valor_liquidado, valor_pago)
+                    VALUES (:codigo, :ano, :tipo, :autor, :nome_autor, :numero,
+                        :localidade, :funcao, :subfuncao, :empenhado, :liquidado, :pago)
+                    ON CONFLICT (codigo_emenda) DO UPDATE SET
+                        valor_empenhado = EXCLUDED.valor_empenhado,
+                        valor_liquidado = EXCLUDED.valor_liquidado,
+                        valor_pago = EXCLUDED.valor_pago
+                """), {
+                    "codigo": code,
+                    "ano": amendment.get("ano") or yr,
+                    "tipo": amendment.get("tipoEmenda"),
+                    "autor": amendment.get("autor"),
+                    "nome_autor": amendment.get("nomeAutor"),
+                    "numero": amendment.get("numeroEmenda"),
+                    "localidade": amendment.get("localidadeDoGasto"),
+                    "funcao": amendment.get("funcao"),
+                    "subfuncao": amendment.get("subfuncao"),
+                    "empenhado": _safe_decimal(amendment.get("valorEmpenhado")),
+                    "liquidado": _safe_decimal(amendment.get("valorLiquidado")),
+                    "pago": _safe_decimal(amendment.get("valorPago")),
+                })
+                total += 1
 
-        db.commit()
+            db.commit()
+
         _log_sync(db, "cgu", "/emendas", total, 0)
         logger.info(f"Amendments sync complete: {total} records")
         return total

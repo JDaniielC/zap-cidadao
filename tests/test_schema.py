@@ -21,7 +21,7 @@ class TestTableCompleteness:
     EXPECTED_TABLES = [
         "camara_deputados", "camara_votacoes", "camara_votos", "camara_proposicoes",
         "senado_senadores", "senado_sessoes_votacao", "senado_votos", "senado_orientacao_bancada",
-        "tse_candidatos", "tse_resultados",
+        "tse_candidatos",
         "cgu_contratos", "cgu_despesas", "cgu_emendas",
         "claims_verificados", "conteudo_educacional",
         "usuarios", "usuario_representantes", "usuario_votos", "usuario_checagens",

@@ -108,7 +108,7 @@ def main():
     parser.add_argument("--senado", action="store_true", help="Senado only")
     parser.add_argument("--tse", action="store_true", help="TSE only")
     parser.add_argument("--cgu", action="store_true", help="CGU only (requires CGU_API_TOKEN)")
-    parser.add_argument("--ano", type=int, default=2022, help="Election year for TSE (default: 2022)")
+    parser.add_argument("--ano", type=int, default=2022, help="Year for TSE/CGU (default: 2022)")
     args = parser.parse_args()
 
     if args.all:
@@ -128,7 +128,7 @@ def main():
     elif args.tse:
         run_tse(args.ano)
     elif args.cgu:
-        run_cgu()
+        run_cgu(args.ano if args.ano != 2022 else None)
     else:
         parser.print_help()
         sys.exit(1)

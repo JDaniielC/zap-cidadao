@@ -178,17 +178,18 @@ class TestSyncDespesas:
 
     def _make_expense(self):
         return {
-            "ano": 2026, "orgao": "Ministerio da Saude", "codigoOrgao": "36000",
+            "ano": 2020, "orgao": "Ministerio da Saude", "codigoOrgao": "36000",
             "orgaoSuperior": "Ministerio da Saude", "codigoOrgaoSuperior": "36000",
             "empenhado": "5.000.000,00", "liquidado": "4.500.000,00", "pago": "4.000.000,00",
         }
 
-    def test_iterates_agencies(self):
+    def test_iterates_agencies_single_year(self):
+        """When a specific year is passed (not current), iterates only that year."""
         with patch("src.etl.cgu._fetch_all_pages", return_value=[]) as mock_fetch, \
              patch("src.etl.cgu.SessionLocal") as mock_cls, \
              patch("src.etl.cgu.time.sleep"):
             mock_cls.return_value = MagicMock()
-            sync_despesas(year=2026)
+            sync_despesas(year=2020)
         from src.etl.cgu import ORGAOS_SUPERIORES
         assert mock_fetch.call_count == len(ORGAOS_SUPERIORES)
 
@@ -200,7 +201,7 @@ class TestSyncDespesas:
              patch("src.etl.cgu.time.sleep"):
             mock_db = MagicMock()
             mock_cls.return_value = mock_db
-            total = sync_despesas(year=2026)
+            total = sync_despesas(year=2020)
         assert total == 1
         params = mock_db.execute.call_args_list[0][0][1]
         assert params["orgao"] == "Ministerio da Saude"
@@ -218,16 +219,17 @@ class TestSyncEmendas:
         }
 
     def test_success(self):
+        """When a specific year is passed (not current), fetches only that year."""
         with patch("src.etl.cgu._fetch_all_pages", return_value=[self._make_amendment()]), \
              patch("src.etl.cgu.SessionLocal") as mock_cls:
             mock_cls.return_value = MagicMock()
-            assert sync_emendas(year=2026) == 1
+            assert sync_emendas(year=2020) == 1
 
     def test_skips_without_code(self):
-        with patch("src.etl.cgu._fetch_all_pages", return_value=[{"ano": 2026}]), \
+        with patch("src.etl.cgu._fetch_all_pages", return_value=[{"ano": 2020}]), \
              patch("src.etl.cgu.SessionLocal") as mock_cls:
             mock_cls.return_value = MagicMock()
-            assert sync_emendas(year=2026) == 0
+            assert sync_emendas(year=2020) == 0
 
 
 class TestSyncCgu:

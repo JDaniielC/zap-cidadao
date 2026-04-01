@@ -222,6 +222,22 @@ def sync_votacoes(data_inicio: date | None = None, data_fim: date | None = None)
                                 dep_id = dep.get("id")
                                 if not dep_id:
                                     continue
+
+                                # Ensure deputy exists (may be a substitute or former member)
+                                db.execute(text("""
+                                    INSERT INTO camara_deputados (id, nome, sigla_partido, sigla_uf,
+                                        url_foto, email, updated_at)
+                                    VALUES (:id, :nome, :partido, :uf, :foto, :email, NOW())
+                                    ON CONFLICT (id) DO NOTHING
+                                """), {
+                                    "id": dep_id,
+                                    "nome": dep.get("nome"),
+                                    "partido": dep.get("siglaPartido"),
+                                    "uf": dep.get("siglaUf"),
+                                    "foto": dep.get("urlFoto"),
+                                    "email": dep.get("email"),
+                                })
+
                                 db.execute(text("""
                                     INSERT INTO camara_votos (votacao_id, deputado_id, tipo_voto, data_registro_voto)
                                     VALUES (:vot_id, :dep_id, :voto, :data_reg)
