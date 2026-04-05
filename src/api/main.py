@@ -8,6 +8,7 @@ from src.api.camara import router as camara_router
 from src.api.cgu import router as cgu_router
 from src.api.senado import router as senado_router
 from src.api.tse import router as tse_router
+from src.api.whatsapp import router as whatsapp_router
 from src.db import get_db
 
 app = FastAPI(
@@ -19,7 +20,7 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_methods=["GET"],
+    allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
 
@@ -27,6 +28,7 @@ app.include_router(camara_router)
 app.include_router(senado_router)
 app.include_router(tse_router)
 app.include_router(cgu_router)
+app.include_router(whatsapp_router)
 
 
 @app.get("/health", tags=["Health"])

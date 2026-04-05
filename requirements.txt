@@ -13,6 +13,10 @@ httpx==0.28.1
 pandas==2.2.3
 tenacity==9.0.0
 
+# WhatsApp
+twilio==9.4.0
+python-multipart==0.0.20
+
 # Cache
 redis==5.2.1
 

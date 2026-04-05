@@ -16,6 +16,11 @@ class Settings(BaseSettings):
     # TSE
     tse_ckan_url: str = "https://dadosabertos.tse.jus.br/api/3/action"
 
+    # Twilio WhatsApp
+    twilio_account_sid: str = ""
+    twilio_auth_token: str = ""
+    twilio_whatsapp_number: str = ""  # "whatsapp:+14155238886" (sandbox)
+
     model_config = {"env_file": "config/.env", "env_file_encoding": "utf-8"}
 
 
