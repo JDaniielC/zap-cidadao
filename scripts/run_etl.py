@@ -97,6 +97,15 @@ def run_daily():
     sync_senadores()
     senado_votes(data_inicio=yesterday, data_fim=today)
 
+    # Simplify new entries
+    try:
+        from src.nlp.simplifier import simplify_all
+        logger.info("Simplifying new entries...")
+        results = simplify_all()
+        logger.info(f"Simplified: {results}")
+    except Exception as e:
+        logger.warning(f"Simplification skipped: {e}")
+
     logger.info("Daily sync complete.")
 
 

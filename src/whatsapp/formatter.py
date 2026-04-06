@@ -160,6 +160,12 @@ def format_help() -> str:
         '  - "gastos"\n'
         '  - "contratos saude"\n'
         '  - "emendas fulano"\n\n'
+        "📚 *Aprender*\n"
+        '  - "o que sao emendas?"\n'
+        '  - "como funciona o senado?"\n\n'
+        "🔍 *Noticias*\n"
+        '  - "noticias reforma tributaria"\n'
+        '  - "noticias deputado Fulano"\n\n'
         "💡 Dica: mande *oi* ou *menu* pra ver isso de novo."
     )
 
@@ -171,6 +177,44 @@ def format_welcome() -> str:
         "ver como votaram e consultar gastos do governo.\n\n"
         "Manda *menu* pra ver o que posso fazer!"
     )
+
+
+def pagination_footer(total: int, offset: int, page_size: int) -> str:
+    """Add pagination hint if there are more results."""
+    shown = min(offset + page_size, total)
+    if shown < total:
+        return f"\n\n_Mostrando {offset + 1}-{shown} de {total}. Mande *mais* pra ver os proximos._"
+    return ""
+
+
+# ------------------------------------------------------------------
+# Legislative glossary (MVP language simplification)
+# ------------------------------------------------------------------
+
+_GLOSSARY = {
+    "PEC": "Proposta pra mudar a Constituicao",
+    "PLP": "Proposta de nova lei complementar",
+    "PL": "Projeto de Lei",
+    "MP": "Medida Provisoria (vale como lei por 60 dias)",
+    "PDL": "Projeto de Decreto Legislativo",
+    "Requerimento de urgência": "Pedido pra votar rapido",
+    "Requerimento de urgencia": "Pedido pra votar rapido",
+    "Destaque": "Pedido pra votar uma parte separada",
+    "Emenda": "Proposta de mudanca no texto",
+    "Obstrução": "Partido tenta atrasar a votacao",
+    "Obstrucao": "Partido tenta atrasar a votacao",
+}
+
+
+def simplify_text(text: str) -> str:
+    """Replace legislative jargon with simple Portuguese."""
+    if not text:
+        return text
+    result = text
+    for term, simple in _GLOSSARY.items():
+        if term in result:
+            result = result.replace(term, f"{term} ({simple})")
+    return result
 
 
 def _vote_emoji(voto: str) -> str:

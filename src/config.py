@@ -16,6 +16,11 @@ class Settings(BaseSettings):
     # TSE
     tse_ckan_url: str = "https://dadosabertos.tse.jus.br/api/3/action"
 
+    # LLM (OpenRouter)
+    openrouter_api_key: str = ""
+    llm_model: str = "google/gemini-2.0-flash-001"
+    llm_base_url: str = "https://openrouter.ai/api/v1"
+
     # Twilio WhatsApp
     twilio_account_sid: str = ""
     twilio_auth_token: str = ""

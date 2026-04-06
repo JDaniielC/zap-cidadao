@@ -42,6 +42,10 @@ def parse(text: str) -> Intent:
     if msg in ("menu", "ajuda", "help"):
         return Intent(action="help")
 
+    # --- Pagination ---
+    if msg in ("mais", "proximos", "próximos", "mais resultados", "+"):
+        return Intent(action="pagination")
+
     # --- Votos (must check before single deputado/senador) ---
     m = re.match(r"votos?\s+(?:do?\s+)?deputad[oa]\s+(.+)", msg)
     if m:
@@ -95,6 +99,16 @@ def parse(text: str) -> Intent:
     m = re.match(r"emendas?\s*(.*)", msg)
     if m:
         return Intent(action="emendas", query=m.group(1).strip() or None)
+
+    # --- Educational questions ---
+    m = re.match(r"(?:o que [eé]|o que s[aã]o|como funciona|explica|me explica|qual [eé]|quais s[aã]o)\s*(.*)", msg)
+    if m:
+        return Intent(action="educativo", query=m.group(0).strip())
+
+    # --- Web search ---
+    m = re.match(r"(?:noticias?|buscar?|pesquisar?|news)\s*(.*)", msg)
+    if m:
+        return Intent(action="web_search", query=m.group(1).strip() or "politica brasil")
 
     # Fallback: try to guess
     return Intent(action="unknown", query=raw)

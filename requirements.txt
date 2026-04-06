@@ -17,6 +17,9 @@ tenacity==9.0.0
 twilio==9.4.0
 python-multipart==0.0.20
 
+# NLP / LLM
+openai==1.82.0
+
 # Cache
 redis==5.2.1
 
