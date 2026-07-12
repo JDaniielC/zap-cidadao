@@ -41,7 +41,9 @@ estados de 4 estados para onboarding (estado → cidade) e paginação ("mais").
 - **Python 3.12** · **FastAPI** + Uvicorn
 - **PostgreSQL 16** com pgvector, acessado por **SQL puro via SQLAlchemy Core** — não há ORM.
   Migrations são um `.sql` escrito à mão (`migrations/001_schema.sql`), não Alembic.
-- **Redis 7** — sessão do bot, TTL de 30 min, chave = SHA-256 do telefone
+- **Redis 7** — sessão do bot, TTL de 30 min. A *chave* é um SHA-256 do telefone, mas o
+  telefone é gravado **em claro no valor** da sessão (`src/whatsapp/session.py:64`) — o hash
+  da chave não protege nada. Ver "Pendências".
 - **Twilio** — WhatsApp (TwiML)
 - **LLM**: SDK da OpenAI apontado para **OpenRouter**. Default `google/gemini-2.0-flash-001`;
   busca na web usa `perplexity/sonar` (`src/nlp/web_search.py`)
@@ -127,14 +129,24 @@ com coluna `vector(1536)`), `conteudo_educacional`, e as tabelas `usuarios*`. pg
 Alembic e pandas estão declarados como dependência e não são usados. A visão por trás
 disso está em `docs/decisoes-arquiteturais.md`.
 
+> ⚠️ **Não construa as tabelas `usuarios*` sem pensar.** `usuario_votos.nome_votado` é,
+> literalmente, "em quem você votou" atrelado a um telefone. Opinião política é dado
+> **sensível** pela LGPD (Art. 5º, II), no mesmo patamar de dado de saúde. Hoje essas
+> tabelas estão vazias e nenhum código as toca — ou seja, o banco de perfil político
+> **não existe**, e não construí-lo custa zero. Ver `LGPD-GUIA-EQUIPE.md` no repo `infra`.
+
 ### Pendências conhecidas
 
+- **Privacidade do telefone é ilusória.** `session.py:26` diz `"Hash phone number for Redis
+  key (privacy)"`, mas `session.py:64` grava `session.phone = phone` — o telefone fica **em
+  claro no valor**. E `src/api/whatsapp.py:25` loga telefone + conteúdo da mensagem. Tirar o
+  telefone do valor e parar de logar antes de qualquer exposição pública.
+- **CORS é `allow_origins=["*"]`** (`src/api/main.py`) e o webhook do Twilio **não valida
+  assinatura** — qualquer um pode postar em `/whatsapp/webhook`. Resolver antes de expor.
 - **`docs/` está no `.gitignore`** — os cinco documentos de produto (incluindo o log de
   decisões arquiteturais, que explica a tese inteira) não sobrevivem a um clone limpo.
 - **`config/.env.example` está defasado** — lista `WHATSAPP_*` (substituídos pelo Twilio) e
   **não lista `OPENROUTER_API_KEY`**. Quem seguir o exemplo sobe um bot sem LLM e sem WhatsApp.
-- **CORS é `allow_origins=["*"]`** (`src/api/main.py`) e o webhook do Twilio **não valida
-  assinatura** — qualquer um pode postar em `/whatsapp/webhook`. Resolver antes de expor.
 - **`openapi.json` na raiz não é a spec deste projeto** — é a spec do Portal da Transparência
   da CGU, vendorizada como referência.
 
