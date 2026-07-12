@@ -3,6 +3,9 @@ __pycache__
 .pytest_cache
 .git
 .env
+**/.env
+!**/.env.example
+.venv/
 docs/
 tests/
 *.md
