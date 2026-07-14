@@ -24,7 +24,7 @@ openai==1.82.0
 redis==5.2.1
 
 # Config
-python-dotenv==1.0.1
+python-dotenv==1.2.2
 pydantic-settings==2.7.1
 
 # Dev
