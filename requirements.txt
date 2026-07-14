@@ -15,7 +15,7 @@ tenacity==9.0.0
 
 # WhatsApp
 twilio==9.4.0
-python-multipart==0.0.20
+python-multipart==0.0.31
 
 # NLP / LLM
 openai==1.82.0
