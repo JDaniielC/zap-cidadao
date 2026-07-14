@@ -1,17 +1,32 @@
-# Cidadão API
+# Zap Cidadão
 
-Plataforma de civic tech que traduz dados públicos brasileiros para quem não é da área.
-Um bot de WhatsApp responde, em português simples, quem são seus representantes, como
-eles votaram e para onde vai o dinheiro público.
+**Um bot de WhatsApp com LLM que explica política brasileira em português simples.**
+Você pergunta "como o deputado X votou?" no zap e recebe a resposta em linguagem de
+gente — sem juridiquês, sem instalar app, sem criar conta.
 
-O diferencial não são os dados — são abertos e já existem. É a **simplificação de
-linguagem**: um LLM reescreve o juridiquês legislativo para um nível de leitura de
-6º ano (`src/nlp/simplifier.py`). O schema tem colunas próprias para isso
-(`descricao_simples`, `ementa_simples`) e flags `*_aprovada` para revisão humana antes
-de o texto simplificado ir ao ar.
+Projeto individual, feito do zero durante uma disciplina da universidade: da ingestão
+dos dados públicos até a camada conversacional.
 
-Público-alvo: classes C/D/E, acesso à internet majoritariamente pelo celular — daí a
-escolha de WhatsApp em vez de app ou site.
+O diferencial não são os dados — são abertos e já existem. São as **duas camadas de IA**
+em cima deles:
+
+1. **Simplificação de linguagem** (`src/nlp/simplifier.py`) — um LLM reescreve a ementa
+   legislativa para um nível de leitura de 6º ano. O schema tem colunas próprias para o
+   texto simplificado (`descricao_simples`, `ementa_simples`) e flags `*_aprovada`, que
+   seguram o texto gerado por IA até uma revisão humana aprovar.
+2. **Compreensão da pergunta** — um roteador por regex (`src/whatsapp/router.py`) resolve
+   a intenção quando o padrão é claro; quando falha, cai num classificador por LLM
+   (`src/nlp/intent_resolver.py`). Perguntas fora do escopo caem numa busca web via
+   `perplexity/sonar`.
+
+A entrega é por **WhatsApp via Twilio** (`POST /whatsapp/webhook` → TwiML), e isso é uma
+decisão de produto, não de conveniência: o público-alvo são as classes C/D/E, que acessam
+a internet majoritariamente pelo celular e já vivem dentro do WhatsApp. Site ou app
+seriam um degrau a mais para quem menos pode subir.
+
+A conversa guarda estado: sessão em Redis com TTL de 30 min, máquina de 4 estados para o
+onboarding (estado → cidade), paginação por "mais" e **resolução de anáfora** — "votos
+**dele**" resolve contra a última entidade citada na sessão (`src/whatsapp/slots.py`).
 
 ## Como funciona
 
@@ -29,12 +44,6 @@ Quatro fontes de dados oficiais:
 | **Senado Federal** (`legis.senado.leg.br`, XML) | Senadores, votações, votos individuais, orientação de bancada |
 | **TSE** (`dadosabertos.tse.jus.br`, CKAN + ZIP/CSV) | Candidatos por ano, estado e cargo |
 | **CGU Portal da Transparência** | Contratos, despesas e emendas parlamentares |
-
-O bot conversa em português natural. Um roteador por regex (`src/whatsapp/router.py`)
-classifica a intenção; quando falha, cai num classificador por LLM
-(`src/nlp/intent_resolver.py`). Há resolução de anáfora — "votos **dele**" resolve
-contra a última entidade citada na sessão (`src/whatsapp/slots.py`) — e uma máquina de
-estados de 4 estados para onboarding (estado → cidade) e paginação ("mais").
 
 ## Stack
 
@@ -58,8 +67,8 @@ cp config/.env.example config/.env    # preencha as chaves (veja tabela abaixo)
 docker compose up
 ```
 
-Sobe três serviços: `cidadao-db` (pgvector/pg16, :5432), `cidadao-redis` (:6379) e
-`cidadao-api` (:8000). O `migrations/001_schema.sql` roda sozinho na primeira subida do
+Sobe três serviços: `zapcidadao-db` (pgvector/pg16, :5432), `zapcidadao-redis` (:6379) e
+`zapcidadao-api` (:8000). O `migrations/001_schema.sql` roda sozinho na primeira subida do
 banco. Docs interativas em http://localhost:8000/docs.
 
 A API vem vazia. Para popular:
@@ -121,8 +130,9 @@ scripts/                    run_etl.py, run_simplify.py
 
 ## Estado do projeto
 
-Protótipo acadêmico, **parado desde 2026-04-06**. Três camadas construídas em seis dias:
-ETL → API REST → camada conversacional.
+Protótipo acadêmico individual, **parado desde 2026-04-06**. Três camadas construídas em
+seis dias: ETL → API REST → camada conversacional. Não roda em produção e não deve rodar
+antes das pendências abaixo.
 
 Coisas que estão no schema mas **não têm código**: `claims_verificados` (checagem de fatos,
 com coluna `vector(1536)`), `conteudo_educacional`, e as tabelas `usuarios*`. pgvector,

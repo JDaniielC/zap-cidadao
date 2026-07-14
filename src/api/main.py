@@ -12,7 +12,7 @@ from src.api.whatsapp import router as whatsapp_router
 from src.db import get_db
 
 app = FastAPI(
-    title="Cidadao API",
+    title="Zap Cidadao API",
     description="API para dados politicos brasileiros — Camara, Senado, TSE e CGU",
     version="0.1.0",
 )

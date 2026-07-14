@@ -1,4 +1,4 @@
-"""Pydantic response schemas for the Cidadao API."""
+"""Pydantic response schemas for the Zap Cidadao API."""
 
 from datetime import date, datetime
 

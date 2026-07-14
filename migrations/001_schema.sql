@@ -1,5 +1,5 @@
 -- ============================================================
--- CIDADAO - Schema do Banco de Dados
+-- ZAP CIDADAO - Schema do Banco de Dados
 -- MVP: Deputado Federal, Senador, Presidente
 -- ============================================================
 

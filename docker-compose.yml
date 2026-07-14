@@ -3,7 +3,7 @@ version: "3.9"
 services:
   db:
     image: pgvector/pgvector:pg16
-    container_name: cidadao-db
+    container_name: zapcidadao-db
     environment:
       POSTGRES_DB: cidadao
       POSTGRES_USER: cidadao
@@ -21,7 +21,7 @@ services:
 
   api:
     build: .
-    container_name: cidadao-api
+    container_name: zapcidadao-api
     ports:
       - "8000:8000"
     env_file:
@@ -38,7 +38,7 @@ services:
 
   redis:
     image: redis:7-alpine
-    container_name: cidadao-redis
+    container_name: zapcidadao-redis
     ports:
       - "6379:6379"
     volumes:
